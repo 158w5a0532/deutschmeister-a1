@@ -508,17 +508,33 @@
       lucide.createIcons();
     }
 
+    function escapeAttr(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
     const player = {
       xp: parseInt(localStorage.getItem('dm_a1_xp') || '0'),
       streak: parseInt(localStorage.getItem('dm_a1_streak') || '1'),
       completedQuests: JSON.parse(localStorage.getItem('dm_a1_quests') || '[]'),
+      completedChapters: JSON.parse(localStorage.getItem('dm_a1_chapters') || '[]'),
       arenaMode: 'mc'
     };
+
+    function updateRankBadge() {
+      const rankEl = document.getElementById('stat-rank');
+      if (!rankEl) return;
+      if (player.xp >= 2000) rankEl.innerText = 'A1 Großmeister';
+      else if (player.xp >= 1000) rankEl.innerText = 'A1 Experte';
+      else if (player.xp >= 400) rankEl.innerText = 'A1 Fortgeschritten';
+      else rankEl.innerText = 'A1 Lernender';
+    }
 
     function addXP(amount) {
       player.xp += amount;
       localStorage.setItem('dm_a1_xp', player.xp);
-      document.getElementById('stat-xp').innerText = player.xp;
+      const sx = document.getElementById('stat-xp');
+      if (sx) sx.innerText = player.xp;
+      updateRankBadge();
     }
 
     function checkLoadedModules() {
@@ -529,12 +545,12 @@
       const scenariosLoaded = window.DM_SCENARIOS && Array.isArray(window.DM_SCENARIOS);
       const examLoaded = window.DM_EXAM && Array.isArray(window.DM_EXAM);
 
-      updateModuleStatusIndicator('status-kursbuch', kursbuchLoaded, '16 Kapitel');
-      updateModuleStatusIndicator('status-atlas', atlasLoaded, 'Atlas');
+      updateModuleStatusIndicator('status-kursbuch', kursbuchLoaded, `16 Kapitel (${kursbuchLoaded ? window.DM_KURSBUCH.length : 0})`);
+      updateModuleStatusIndicator('status-atlas', atlasLoaded, `Atlas (${atlasLoaded ? window.DM_ATLAS.modules.length : 0})`);
       updateModuleStatusIndicator('status-drills', drillsLoaded, 'Drills');
-      updateModuleStatusIndicator('status-vocab', vocabLoaded, 'Wortschatz');
-      updateModuleStatusIndicator('status-scenarios', scenariosLoaded, '16 Quests');
-      updateModuleStatusIndicator('status-exam', examLoaded, 'Prüfung');
+      updateModuleStatusIndicator('status-vocab', vocabLoaded, `Wortschatz (${vocabLoaded ? window.DM_VOCAB.length : 0})`);
+      updateModuleStatusIndicator('status-scenarios', scenariosLoaded, `16 Quests (${scenariosLoaded ? window.DM_SCENARIOS.length : 0})`);
+      updateModuleStatusIndicator('status-exam', examLoaded, `Prüfung (${examLoaded ? window.DM_EXAM.length : 0})`);
 
       const allLoaded = kursbuchLoaded && atlasLoaded && drillsLoaded && vocabLoaded && scenariosLoaded && examLoaded;
       const summary = document.getElementById('status-summary');
@@ -549,7 +565,7 @@
 
     function updateModuleStatusIndicator(elId, isLoaded, label) {
       const el = document.getElementById(elId);
-      if(!el) return;
+      if (!el) return;
       if (isLoaded) {
         el.className = 'flex items-center gap-1 text-emerald-400 font-bold shrink-0';
         el.innerHTML = `<i data-lucide="check-circle-2" class="w-3 h-3"></i> ${label}`;
@@ -562,7 +578,7 @@
     function navigate(tabId) {
       document.querySelectorAll('.view-panel').forEach(v => v.classList.add('hidden'));
       document.querySelectorAll('.nav-tab').forEach(b => {
-        b.classList.remove('bg-brand-600', 'text-white', 'shadow-md');
+        b.classList.remove('bg-brand-600', 'text-white', 'shadow-md', 'shadow-brand-600/30');
         b.classList.add('text-slate-400');
       });
 
@@ -572,20 +588,23 @@
       const targetBtn = document.getElementById(`tab-${tabId}`);
       if (targetBtn) {
         targetBtn.classList.remove('text-slate-400');
-        targetBtn.classList.add('bg-brand-600', 'text-white', 'shadow-md');
+        targetBtn.classList.add('bg-brand-600', 'text-white', 'shadow-md', 'shadow-brand-600/30');
       }
       playTone(440, 'sine', 0.08);
       lucide.createIcons();
     }
 
-    // 1. KURSBUCH ENGINE (Updated to render all 5 granular sub-components cleanly)
+    // =========================================================================
+    // 1. KURSBUCH ENGINE (16 Kapitel)
+    // =========================================================================
     function initKursbuchView() {
       if (!window.DM_KURSBUCH) return;
       const grid = document.getElementById('kursbuch-grid');
-      if(!grid) return;
+      if (!grid) return;
       grid.innerHTML = '';
 
       window.DM_KURSBUCH.forEach(ch => {
+        const isDone = player.completedChapters.includes(ch.id);
         const card = document.createElement('div');
         card.className = 'glass-card p-5 rounded-2xl flex flex-col justify-between space-y-4 cursor-pointer group';
         card.onclick = () => openKursbuchModal(ch.id);
@@ -593,18 +612,19 @@
         card.innerHTML = `
           <div>
             <div class="flex items-center justify-between mb-3">
-              <span class="w-8 h-8 rounded-lg bg-brand-600/20 text-brand-400 font-bold flex items-center justify-center border border-brand-500/30 group-hover:bg-brand-600 group-hover:text-white transition">
+              <span class="w-8 h-8 rounded-lg ${isDone ? 'bg-emerald-600 text-white' : 'bg-brand-600/20 text-brand-400 border border-brand-500/30'} font-bold flex items-center justify-center group-hover:bg-brand-600 group-hover:text-white transition">
                 ${ch.id}
               </span>
-              <span class="text-[10px] uppercase font-bold text-slate-500 font-mono tracking-wider">${ch.concepts.length} Sub-Moduke</span>
+              <span class="text-[10px] uppercase font-bold ${isDone ? 'text-emerald-400' : 'text-slate-500'} font-mono tracking-wider">${ch.concepts.length} Sub-Module</span>
             </div>
             <h3 class="font-bold text-white text-lg group-hover:text-brand-300 transition line-clamp-2">${ch.title}</h3>
             <ul class="mt-3 space-y-1.5">
-              ${ch.concepts.map(c => `<li class="text-xs text-slate-400 flex items-start gap-1.5"><i data-lucide="check" class="w-3 h-3 text-emerald-500 shrink-0 mt-0.5"></i> <span class="line-clamp-1">${c.title}</span></li>`).join('')}
+              ${ch.concepts.slice(0, 3).map(c => `<li class="text-xs text-slate-400 flex items-start gap-1.5"><i data-lucide="check" class="w-3 h-3 text-emerald-500 shrink-0 mt-0.5"></i> <span class="line-clamp-1">${c.title}</span></li>`).join('')}
+              ${ch.concepts.length > 3 ? `<li class="text-xs text-slate-500 italic ml-4">+ ${ch.concepts.length - 3} weitere...</li>` : ''}
             </ul>
           </div>
           <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-            <div class="bg-brand-500 h-full w-full transition-all duration-500"></div>
+            <div class="${isDone ? 'bg-emerald-500 w-full' : 'bg-brand-500 w-1/3'} h-full transition-all duration-500"></div>
           </div>
         `;
         grid.appendChild(card);
@@ -617,7 +637,7 @@
       const cards = document.querySelectorAll('#kursbuch-grid > div');
       window.DM_KURSBUCH.forEach((ch, idx) => {
         const textToSearch = ch.title.toLowerCase() + " " + ch.concepts.map(c => c.title.toLowerCase()).join(" ");
-        if(cards[idx]) cards[idx].style.display = textToSearch.includes(q) ? 'flex' : 'none';
+        if (cards[idx]) cards[idx].style.display = textToSearch.includes(q) ? 'flex' : 'none';
       });
     }
 
@@ -659,7 +679,7 @@
                 <p class="font-bold text-white text-sm sm:text-base">${ex.de}</p>
                 <p class="text-xs text-slate-400 mt-1">${ex.en}</p>
               </div>
-              <button onclick="speakGerman('${ex.de}')" class="self-start px-3 py-1.5 bg-slate-700 group-hover:bg-brand-600 text-slate-300 group-hover:text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+              <button onclick="speakGerman('${escapeAttr(ex.de)}')" class="self-start px-3 py-1.5 bg-slate-700 group-hover:bg-brand-600 text-slate-300 group-hover:text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
                 <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Anhören
               </button>
             </div>
@@ -690,10 +710,10 @@
       const qIdx = activeChapterQuizzes[cIdx];
       const contentDiv = document.getElementById(`quiz-content-${cIdx}`);
       const counterSpan = document.getElementById(`quiz-counter-${cIdx}`);
-      if(!contentDiv) return;
+      if (!contentDiv) return;
       
       if (qIdx >= concept.quizzes.length) {
-        contentDiv.innerHTML = `<div class="p-4 bg-emerald-900/30 border border-emerald-500/50 rounded-xl text-emerald-400 font-bold text-center flex items-center justify-center gap-2"><i data-lucide="check-circle" class="w-5 h-5"></i> Level abgeschlossen!</div>`;
+        contentDiv.innerHTML = `<div class="p-4 bg-emerald-900/30 border border-emerald-500/50 rounded-xl text-emerald-400 font-bold text-center flex items-center justify-center gap-2"><i data-lucide="check-circle" class="w-5 h-5"></i> Sub-Modul abgeschlossen!</div>`;
         counterSpan.innerText = `${concept.quizzes.length} / ${concept.quizzes.length}`;
         lucide.createIcons();
         return;
@@ -713,7 +733,8 @@
 
     function handleQuizAnswer(cIdx, oIdx) {
       const chId = parseInt(document.getElementById('kb-modal-ch').innerText);
-      const concept = window.DM_KURSBUCH.find(c => c.id === chId).concepts[cIdx];
+      const ch = window.DM_KURSBUCH.find(c => c.id === chId);
+      const concept = ch.concepts[cIdx];
       const qIdx = activeChapterQuizzes[cIdx];
       const q = concept.quizzes[qIdx];
       const chosenText = document.getElementById(`btn-${cIdx}-${oIdx}`).innerText;
@@ -727,8 +748,13 @@
         fb.innerHTML = `<strong>Richtig! (+10 XP)</strong> ${q.exp}`;
         setTimeout(() => {
           activeChapterQuizzes[cIdx]++;
+          if (activeChapterQuizzes[cIdx] >= concept.quizzes.length && !player.completedChapters.includes(chId)) {
+            player.completedChapters.push(chId);
+            localStorage.setItem('dm_a1_chapters', JSON.stringify(player.completedChapters));
+            initKursbuchView();
+          }
           renderQuizQuestion(cIdx, concept);
-        }, 1500);
+        }, 1200);
       } else {
         soundError();
         fb.className = 'mt-4 p-3.5 rounded-xl text-sm font-semibold bg-rose-900/40 border border-rose-500/50 text-rose-300';
@@ -741,11 +767,25 @@
       window.speechSynthesis && window.speechSynthesis.cancel();
     }
 
-    // 2. ATLAS
+    // =========================================================================
+    // 2. GRAMMATIK-ATLAS & TABELLEN
+    // =========================================================================
+    const ATLAS_TO_DRILL_MAP = {
+      'Verben & Konjugation': 'konjugation',
+      'Artikel & Kasus': 'artikelKasus',
+      'Modalverben': 'modalverben',
+      'Satzbau & Trennbare Verben': 'trennbareVerben',
+      'Zeitformen (Perfekt & Präteritum)': 'perfekt',
+      'Präpositionen': 'praepositionen',
+      'Negation & Antworten': 'negationDoch',
+      'Dativ & Pronomen': 'dativGrundlagen',
+      'Imperativ': 'imperativ'
+    };
+
     function initAtlasView() {
       if (!window.DM_ATLAS || !window.DM_ATLAS.modules) return;
       const container = document.getElementById('atlas-container');
-      if(!container) return;
+      if (!container) return;
       container.innerHTML = '';
       window.DM_ATLAS.modules.forEach(m => {
         const card = document.createElement('div');
@@ -762,7 +802,7 @@
           <p class="text-xs text-slate-300 leading-relaxed line-clamp-2"><strong class="text-brand-300">Regel:</strong> ${m.rule}</p>
           <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-800 text-xs text-amber-300 font-mono flex items-center justify-between">
             <span class="truncate pr-2">${m.example}</span>
-            <button onclick="speakGerman('${m.example.replace(/\|/g, ',')}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-amber-300 flex-shrink-0 transition">
+            <button onclick="speakGerman('${escapeAttr(m.example.replace(/\|/g, ','))}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-amber-300 flex-shrink-0 transition">
               <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
             </button>
           </div>
@@ -777,7 +817,7 @@
       if (!window.DM_ATLAS) return;
       const cards = document.querySelectorAll('#atlas-container > div');
       window.DM_ATLAS.modules.forEach((m, idx) => {
-        const matches = m.title.toLowerCase().includes(q) || m.rule.toLowerCase().includes(q) || m.example.toLowerCase().includes(q);
+        const matches = m.title.toLowerCase().includes(q) || m.category.toLowerCase().includes(q) || m.rule.toLowerCase().includes(q) || m.example.toLowerCase().includes(q);
         if (cards[idx]) cards[idx].style.display = matches ? 'block' : 'none';
       });
     }
@@ -793,6 +833,52 @@
       document.getElementById('mod-modal-example').innerText = mod.example;
       document.getElementById('mod-modal-notes').innerText = mod.notes;
       document.getElementById('mod-modal-audio-btn').onclick = () => { speakGerman(mod.example.replace(/\|/g, ',')); };
+
+      const drillKeys = window.DM_DRILLS ? Object.keys(window.DM_DRILLS).filter(k => k !== 'sentenceBuilder') : [];
+      const mappedKey = ATLAS_TO_DRILL_MAP[mod.category] || drillKeys[(mod.id - 1) % Math.max(1, drillKeys.length)] || 'konjugation';
+
+      // Populate Quickcheck from mapped drill category
+      const qcBox = document.getElementById('mod-modal-quickcheck');
+      const drillCat = window.DM_DRILLS && window.DM_DRILLS[mappedKey];
+      if (qcBox && drillCat && drillCat.questions && drillCat.questions.length > 0) {
+        qcBox.classList.remove('hidden');
+        const q = drillCat.questions[(mod.id - 1) % drillCat.questions.length];
+        document.getElementById('mod-quick-prompt').innerText = q.prompt;
+        const optContainer = document.getElementById('mod-quick-options');
+        const fbEl = document.getElementById('mod-quick-feedback');
+        fbEl.className = 'hidden p-3 rounded-xl text-xs font-semibold';
+        optContainer.innerHTML = '';
+        q.options.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.className = 'p-2.5 rounded-xl bg-slate-900 hover:bg-brand-600 border border-slate-700 text-xs font-bold text-white transition text-left';
+          btn.innerText = opt;
+          btn.onclick = () => {
+            fbEl.classList.remove('hidden');
+            if (opt === q.answer) {
+              soundSuccess(); addXP(20);
+              fbEl.className = 'p-3 rounded-xl text-xs font-semibold bg-emerald-950/70 border border-emerald-500/50 text-emerald-300';
+              fbEl.innerText = `Richtig! (+20 XP) ${q.explanation}`;
+            } else {
+              soundError();
+              fbEl.className = 'p-3 rounded-xl text-xs font-semibold bg-rose-950/70 border border-rose-500/50 text-rose-300';
+              fbEl.innerText = `Falsch! ${q.explanation}`;
+            }
+          };
+          optContainer.appendChild(btn);
+        });
+      }
+
+      const jumpBtn = document.getElementById('mod-modal-jump-arena');
+      if (jumpBtn) {
+        jumpBtn.onclick = () => {
+          closeModuleModal();
+          currentDrillCategory = mappedKey;
+          currentDrillIndex = 0;
+          navigate('arena');
+          initArenaView();
+        };
+      }
+
       document.getElementById('module-modal').classList.remove('hidden');
       lucide.createIcons();
     }
@@ -805,61 +891,79 @@
     function initTablesView() {
       if (!window.DM_ATLAS || !window.DM_ATLAS.tables) return;
       const tc = document.getElementById('tables-container');
-      if(tc) tc.innerHTML = window.DM_ATLAS.tablesHtml || '';
+      if (tc) tc.innerHTML = window.DM_ATLAS.tablesHtml || '';
+      if (typeof renderInteractiveTables === 'function') renderInteractiveTables();
+      if (typeof window.updateDateSynthesizer === 'function') window.updateDateSynthesizer();
       lucide.createIcons();
     }
 
-    // 3. ARENA
+    // =========================================================================
+    // 3. GRAMMATIK-ARENA (All 10 Categories, 250+ Drills)
+    // =========================================================================
     let currentDrillCategory = 'konjugation';
     let currentDrillIndex = 0;
 
     function setArenaInputMode(mode) {
       player.arenaMode = mode;
-      document.getElementById('arena-btn-mc').className = mode === 'mc' ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white transition' : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
-      document.getElementById('arena-btn-text').className = mode === 'text' ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white transition' : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+      document.getElementById('arena-btn-mc').className = mode === 'mc' ? 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white transition' : 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+      document.getElementById('arena-btn-text').className = mode === 'text' ? 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white transition' : 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
       renderCurrentDrillQuestion();
     }
 
     function initArenaView() {
       if (!window.DM_DRILLS) return;
       const pillsContainer = document.getElementById('arena-category-pills');
-      if(!pillsContainer) return;
+      if (!pillsContainer) return;
       pillsContainer.innerHTML = '';
       Object.keys(window.DM_DRILLS).forEach(catKey => {
         if (catKey === 'sentenceBuilder') return;
         const cat = window.DM_DRILLS[catKey];
         const btn = document.createElement('button');
-        btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${catKey === currentDrillCategory ? 'bg-brand-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'}`;
-        btn.innerText = cat.name;
+        btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${catKey === currentDrillCategory ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'bg-slate-800 text-slate-400 hover:text-white'}`;
+        btn.innerText = `${cat.name} (${cat.questions.length})`;
         btn.onclick = () => { currentDrillCategory = catKey; currentDrillIndex = 0; initArenaView(); };
         pillsContainer.appendChild(btn);
       });
       renderCurrentDrillQuestion();
     }
 
+    function insertArenaUmlaut(char) {
+      const inp = document.getElementById('arena-typing-input');
+      if (!inp) return;
+      const start = inp.selectionStart || inp.value.length;
+      const end = inp.selectionEnd || inp.value.length;
+      inp.value = inp.value.slice(0, start) + char + inp.value.slice(end);
+      inp.focus();
+      inp.setSelectionRange(start + char.length, start + char.length);
+    }
+
     function renderCurrentDrillQuestion() {
       if (!window.DM_DRILLS) return;
       const stage = document.getElementById('arena-stage');
-      if(!stage) return;
+      if (!stage) return;
       const cat = window.DM_DRILLS[currentDrillCategory];
       if (!cat || !cat.questions || cat.questions.length === 0) return;
       const q = cat.questions[currentDrillIndex % cat.questions.length];
       const isTextInput = player.arenaMode === 'text';
 
       stage.innerHTML = `
-        <div class="max-w-lg w-full text-center space-y-6">
+        <div class="max-w-xl w-full text-center space-y-6">
           <div class="flex items-center justify-between text-xs text-slate-400 font-mono">
             <span>Kategorie: <strong class="text-brand-300 font-sans">${cat.name}</strong></span>
             <span>Aufgabe ${(currentDrillIndex % cat.questions.length) + 1} / ${cat.questions.length}</span>
           </div>
-          <div class="p-6 bg-slate-900 rounded-2xl border border-slate-800 shadow-inner">
-            <h3 class="text-2xl font-bold text-white leading-relaxed">${q.prompt}</h3>
+          <div class="p-6 bg-slate-900 rounded-2xl border border-slate-800 shadow-inner space-y-2">
+            <h3 class="text-xl sm:text-2xl font-bold text-white leading-relaxed">${q.prompt}</h3>
+            ${q.subprompt ? `<p class="text-xs text-slate-400">${q.subprompt}</p>` : ''}
           </div>
           ${isTextInput ? `
             <div class="space-y-3">
+              <div class="flex justify-center gap-1.5">
+                ${['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü'].map(ch => `<button type="button" onclick="insertArenaUmlaut('${ch}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono font-bold text-amber-300">${ch}</button>`).join('')}
+              </div>
               <div class="flex gap-2">
                 <input type="text" id="arena-typing-input" placeholder="Antwort eintippen..." class="flex-1 bg-slate-900 border border-slate-700 text-white px-4 py-3 rounded-xl text-center text-lg font-bold focus:outline-none focus:border-brand-500" onkeydown="if(event.key==='Enter') submitTypingAnswer()">
-                <button onclick="submitTypingAnswer()" class="px-5 py-3 bg-brand-600 text-white rounded-xl font-bold text-sm">Prüfen</button>
+                <button onclick="submitTypingAnswer()" class="px-5 py-3 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-bold text-sm">Prüfen</button>
               </div>
             </div>
           ` : `
@@ -867,7 +971,7 @@
               ${q.options.map((opt, idx) => `<button onclick="submitMCAnswer(${idx})" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-brand-600 border border-slate-700 text-white font-bold text-sm transition">${opt}</button>`).join('')}
             </div>
           `}
-          <div id="arena-drill-feedback" class="h-8 text-sm font-semibold flex items-center justify-center"></div>
+          <div id="arena-drill-feedback" class="min-h-[32px] text-sm font-semibold flex items-center justify-center"></div>
         </div>
       `;
     }
@@ -879,8 +983,8 @@
       const fb = document.getElementById('arena-drill-feedback');
       if (chosen.trim().toLowerCase() === q.answer.trim().toLowerCase()) {
         soundSuccess(); addXP(15);
-        fb.innerHTML = `<span class="text-emerald-400 font-bold">Richtig! ${q.explanation}</span>`;
-        setTimeout(() => { currentDrillIndex++; renderCurrentDrillQuestion(); }, 850);
+        fb.innerHTML = `<span class="text-emerald-400 font-bold">Richtig! (+15 XP) ${q.explanation}</span>`;
+        setTimeout(() => { currentDrillIndex++; renderCurrentDrillQuestion(); }, 950);
       } else {
         soundError();
         fb.innerHTML = `<span class="text-rose-400 font-bold">Falsch! ${q.explanation}</span>`;
@@ -894,15 +998,17 @@
       const fb = document.getElementById('arena-drill-feedback');
       if (val === q.answer.trim().toLowerCase()) {
         soundSuccess(); addXP(25);
-        fb.innerHTML = `<span class="text-emerald-400 font-bold">Exakt! (+25 XP)</span>`;
-        setTimeout(() => { currentDrillIndex++; renderCurrentDrillQuestion(); }, 900);
+        fb.innerHTML = `<span class="text-emerald-400 font-bold">Exakt! (+25 XP) ${q.explanation}</span>`;
+        setTimeout(() => { currentDrillIndex++; renderCurrentDrillQuestion(); }, 950);
       } else {
         soundError();
-        fb.innerHTML = `<span class="text-rose-400 font-bold">Falsch (Erwartet: "${q.answer}").</span>`;
+        fb.innerHTML = `<span class="text-rose-400 font-bold">Falsch (Erwartet: "${q.answer}"). ${q.explanation}</span>`;
       }
     }
 
-    // 4. SATZBAU
+    // =========================================================================
+    // 4. SATZBAU-ARCHITEKT (1016 Puzzles)
+    // =========================================================================
     let currentBuilderIndex = 0;
     let builderSelectedTokens = [];
 
@@ -912,21 +1018,21 @@
       const cur = list[currentBuilderIndex % list.length];
       builderSelectedTokens = [];
       const rb = document.getElementById('builder-rule-badge');
-      if(rb) rb.innerText = cur.rule;
+      if (rb) rb.innerText = cur.rule;
       const bp = document.getElementById('builder-progress');
-      if(bp) bp.innerText = `${(currentBuilderIndex % list.length) + 1} / ${list.length}`;
+      if (bp) bp.innerText = `${(currentBuilderIndex % list.length) + 1} / ${list.length}`;
       const bm = document.getElementById('builder-meaning');
-      if(bm) bm.innerText = `"${cur.meaning}"`;
+      if (bm) bm.innerText = `"${cur.meaning}"`;
       const fb = document.getElementById('builder-feedback');
-      if(fb) fb.className = 'hidden';
+      if (fb) fb.className = 'hidden';
       const bbc = document.getElementById('builder-btn-check');
-      if(bbc) bbc.classList.remove('hidden');
+      if (bbc) bbc.classList.remove('hidden');
       const bbn = document.getElementById('builder-btn-next');
-      if(bbn) bbn.classList.add('hidden');
+      if (bbn) bbn.classList.add('hidden');
 
       renderBuilderDropzone();
       const pool = document.getElementById('builder-pool');
-      if(!pool) return;
+      if (!pool) return;
       pool.innerHTML = '';
       const shuffled = [...cur.tokens].sort(() => Math.random() - 0.5);
       shuffled.forEach(tok => {
@@ -940,7 +1046,7 @@
 
     function renderBuilderDropzone() {
       const dz = document.getElementById('builder-dropzone');
-      if(!dz) return;
+      if (!dz) return;
       dz.innerHTML = '';
       if (builderSelectedTokens.length === 0) {
         dz.innerHTML = '<span class="text-xs text-slate-500 italic">Klicke Kacheln aus dem Pool unten an...</span>';
@@ -949,7 +1055,7 @@
       builderSelectedTokens.forEach((tok, i) => {
         const chip = document.createElement('button');
         chip.className = 'px-3 py-1.5 rounded-lg bg-cyan-600/30 border border-cyan-500/50 text-cyan-200 text-sm font-semibold flex items-center gap-1.5';
-        chip.innerHTML = `${tok}`;
+        chip.innerText = tok;
         chip.onclick = () => {
           builderSelectedTokens.splice(i, 1);
           renderBuilderDropzone();
@@ -958,7 +1064,7 @@
           btn.innerText = tok;
           btn.onclick = () => { builderSelectedTokens.push(tok); btn.remove(); renderBuilderDropzone(); };
           const pool = document.getElementById('builder-pool');
-          if(pool) pool.appendChild(btn);
+          if (pool) pool.appendChild(btn);
         };
         dz.appendChild(chip);
       });
@@ -969,31 +1075,39 @@
     function checkBuilder() {
       const cur = window.DM_DRILLS.sentenceBuilder[currentBuilderIndex % window.DM_DRILLS.sentenceBuilder.length];
       const fb = document.getElementById('builder-feedback');
-      if(!fb) return;
+      if (!fb) return;
       fb.classList.remove('hidden');
 
-      if (builderSelectedTokens.join(' ') === cur.solution.join(' ')) {
+      const built = builderSelectedTokens.join(' ');
+      const expected = cur.solution.join(' ');
+      if (built === expected) {
         soundSuccess(); addXP(35);
+        speakGerman(expected);
         fb.className = 'p-4 rounded-xl text-sm bg-emerald-950/60 border border-emerald-500/50 text-emerald-200';
-        fb.innerHTML = `<strong>Syntaktisch perfekt!</strong>`;
+        fb.innerHTML = `<strong>Syntaktisch perfekt! (+35 XP)</strong> "${expected}"`;
         const bbc = document.getElementById('builder-btn-check');
-        if(bbc) bbc.classList.add('hidden');
+        if (bbc) bbc.classList.add('hidden');
         const bbn = document.getElementById('builder-btn-next');
-        if(bbn) bbn.classList.remove('hidden');
+        if (bbn) bbn.classList.remove('hidden');
       } else {
         soundError();
         fb.className = 'p-4 rounded-xl text-sm bg-rose-950/60 border border-rose-500/50 text-rose-200';
-        fb.innerHTML = `<strong>Wortstellungsfehler:</strong> Prüfe die Reihenfolge!`;
+        fb.innerHTML = `<strong>Wortstellungsfehler:</strong> Prüfe die Verbposition (V2-Regel / Satzklammer)!`;
       }
     }
 
     function nextBuilder() { currentBuilderIndex++; initBuilderView(); }
 
-    // 5. RPG
+    // =========================================================================
+    // 5. REALLIFE-SIMULATOR (All 16 Interactive Quests)
+    // =========================================================================
+    let activeScenario = null;
+    let activeScenarioStep = 0;
+
     function initRPGView() {
       if (!window.DM_SCENARIOS) return;
       const grid = document.getElementById('rpg-grid');
-      if(!grid) return;
+      if (!grid) return;
       grid.innerHTML = '';
       window.DM_SCENARIOS.forEach(sc => {
         const isDone = player.completedQuests.includes(sc.id);
@@ -1003,65 +1117,468 @@
           <div>
             <div class="flex items-center justify-between mb-2">
               <span class="text-2xl">${sc.icon}</span>
-              <span class="text-[10px] px-2 py-0.5 rounded font-mono font-bold ${isDone ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${isDone ? 'MEISTER' : 'OFFEN'}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded font-mono font-bold ${isDone ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400'}">${isDone ? 'MEISTER' : `${sc.steps.length} SCHRITTE`}</span>
             </div>
             <h4 class="font-bold text-white text-sm mb-1">${sc.title}</h4>
             <p class="text-[11px] text-slate-400">Rolle: ${sc.npcRole}</p>
           </div>
-          <button onclick="alert('Quest System aktiv')" class="w-full py-2 rounded-xl text-xs font-bold transition bg-brand-600 hover:bg-brand-500 text-white">Starten</button>
+          <button onclick="openRPGQuest('${sc.id}')" class="w-full py-2 rounded-xl text-xs font-bold transition ${isDone ? 'bg-emerald-600/80 hover:bg-emerald-500' : 'bg-brand-600 hover:bg-brand-500'} text-white">
+            ${isDone ? 'Erneut spielen' : 'Quest starten'}
+          </button>
         `;
         grid.appendChild(card);
       });
       const rdc = document.getElementById('rpg-done-counter');
-      if(rdc) rdc.innerText = player.completedQuests.length;
+      if (rdc) rdc.innerText = player.completedQuests.length;
     }
 
-    // 6. VOCABULARY
+    function openRPGQuest(questId) {
+      if (!window.DM_SCENARIOS) return;
+      const sc = window.DM_SCENARIOS.find(s => s.id === questId);
+      if (!sc) return;
+      activeScenario = sc;
+      activeScenarioStep = 0;
+
+      document.getElementById('modal-quest-icon').innerText = sc.icon;
+      document.getElementById('modal-quest-title').innerText = sc.title;
+      document.getElementById('modal-quest-role').innerText = sc.npcRole;
+      document.getElementById('rpg-modal').classList.remove('hidden');
+      renderRPGStep();
+      lucide.createIcons();
+    }
+
+    function renderRPGStep() {
+      if (!activeScenario) return;
+      const step = activeScenario.steps[activeScenarioStep];
+      const area = document.getElementById('modal-interactive-area');
+      const fbBox = document.getElementById('modal-feedback-box');
+      const nextBtn = document.getElementById('modal-btn-next');
+
+      document.getElementById('modal-npc-name').innerText = activeScenario.npcRole;
+      document.getElementById('modal-npc-text').innerText = step.npc;
+      document.getElementById('modal-quest-clue').innerText = step.clue;
+      document.getElementById('modal-step-counter').innerText = `Schritt ${activeScenarioStep + 1} / ${activeScenario.steps.length}`;
+
+      fbBox.className = 'hidden p-4 rounded-xl border text-sm';
+      nextBtn.classList.add('hidden');
+      nextBtn.innerText = activeScenarioStep + 1 < activeScenario.steps.length ? 'Weiter →' : 'Quest abschließen ✓';
+      area.innerHTML = '';
+
+      if (step.type === 'choice') {
+        step.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'w-full p-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left text-sm text-white font-medium transition';
+          btn.innerText = opt.text;
+          btn.onclick = () => {
+            fbBox.classList.remove('hidden');
+            if (opt.correct) {
+              soundSuccess(); addXP(20);
+              speakGerman(opt.text);
+              fbBox.className = 'p-4 rounded-xl border text-sm bg-emerald-950/60 border-emerald-500/50 text-emerald-200';
+              fbBox.innerHTML = `<strong>Richtig! (+20 XP)</strong> ${opt.feedback}`;
+              nextBtn.classList.remove('hidden');
+            } else {
+              soundError();
+              fbBox.className = 'p-4 rounded-xl border text-sm bg-rose-950/60 border-rose-500/50 text-rose-200';
+              fbBox.innerHTML = `<strong>Nicht optimal:</strong> ${opt.feedback}`;
+            }
+          };
+          area.appendChild(btn);
+        });
+      } else if (step.type === 'typing') {
+        area.innerHTML = `
+          <div class="space-y-3">
+            <textarea id="rpg-typing-answer" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-brand-500" placeholder="Antwort auf Deutsch formulieren..."></textarea>
+            <button onclick="submitRPGTyping()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs sm:text-sm">Antwort absenden</button>
+          </div>
+        `;
+      } else if (step.type === 'form') {
+        area.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-950/70 p-4 rounded-xl border border-slate-800">
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Familienname *</label>
+              <input type="text" id="rpg-form-lastname" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" placeholder="z.B. Nakka">
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Vorname *</label>
+              <input type="text" id="rpg-form-firstname" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" placeholder="z.B. Anna">
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Geburtsdatum *</label>
+              <input type="text" id="rpg-form-dob" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" placeholder="TT.MM.JJJJ">
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Familienstand *</label>
+              <select id="rpg-form-status" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                <option value="">Bitte wählen...</option>
+                <option value="ledig">ledig</option>
+                <option value="verheiratet">verheiratet</option>
+                <option value="geschieden">geschieden</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 pt-2">
+              <button onclick="submitRPGForm()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm">Formular unterschreiben & abgeben</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function submitRPGTyping() {
+      const step = activeScenario.steps[activeScenarioStep];
+      const text = (document.getElementById('rpg-typing-answer')?.value || '').trim().toLowerCase();
+      const fbBox = document.getElementById('modal-feedback-box');
+      const nextBtn = document.getElementById('modal-btn-next');
+      fbBox.classList.remove('hidden');
+
+      const matched = (step.keywords || []).some(kw => text.includes(kw.toLowerCase()));
+      if (text.length >= 6 && matched) {
+        soundSuccess(); addXP(25);
+        fbBox.className = 'p-4 rounded-xl border text-sm bg-emerald-950/60 border-emerald-500/50 text-emerald-200';
+        fbBox.innerHTML = `<strong>Sehr gut! (+25 XP)</strong> ${step.feedback || 'Deine Antwort ist klar und verständlich.'}`;
+        nextBtn.classList.remove('hidden');
+      } else {
+        soundError();
+        fbBox.className = 'p-4 rounded-xl border text-sm bg-rose-950/60 border-rose-500/50 text-rose-200';
+        fbBox.innerHTML = `<strong>Bitte ergänzen:</strong> Nutze passende Schlüsselwörter wie: ${(step.keywords || []).slice(0, 4).join(', ')}.`;
+      }
+    }
+
+    function submitRPGForm() {
+      const ln = (document.getElementById('rpg-form-lastname')?.value || '').trim();
+      const fn = (document.getElementById('rpg-form-firstname')?.value || '').trim();
+      const dob = (document.getElementById('rpg-form-dob')?.value || '').trim();
+      const st = (document.getElementById('rpg-form-status')?.value || '').trim();
+      const fbBox = document.getElementById('modal-feedback-box');
+      const nextBtn = document.getElementById('modal-btn-next');
+      fbBox.classList.remove('hidden');
+
+      if (ln && fn && dob && st) {
+        soundSuccess(); addXP(30);
+        fbBox.className = 'p-4 rounded-xl border text-sm bg-emerald-950/60 border-emerald-500/50 text-emerald-200';
+        fbBox.innerHTML = `<strong>Formular vollständig! (+30 XP)</strong> Alle Pflichtfelder wurden korrekt ausgefüllt.`;
+        nextBtn.classList.remove('hidden');
+      } else {
+        soundError();
+        fbBox.className = 'p-4 rounded-xl border text-sm bg-rose-950/60 border-rose-500/50 text-rose-200';
+        fbBox.innerHTML = `<strong>Unvollständig:</strong> Bitte fülle alle vier Pflichtfelder im Formular aus.`;
+      }
+    }
+
+    function nextRPGStep() {
+      if (!activeScenario) return;
+      if (activeScenarioStep + 1 < activeScenario.steps.length) {
+        activeScenarioStep++;
+        renderRPGStep();
+      } else {
+        if (!player.completedQuests.includes(activeScenario.id)) {
+          player.completedQuests.push(activeScenario.id);
+          localStorage.setItem('dm_a1_quests', JSON.stringify(player.completedQuests));
+          soundFanfare();
+          addXP(50);
+        }
+        closeRPGModal();
+        initRPGView();
+      }
+    }
+
+    function closeRPGModal() {
+      document.getElementById('rpg-modal').classList.add('hidden');
+      window.speechSynthesis && window.speechSynthesis.cancel();
+    }
+
+    // =========================================================================
+    // 6. WORTSCHATZ-LABOR (All 1,058 Words + All 12 Category Groups)
+    // =========================================================================
+    const VOCAB_CATEGORY_LABELS = {
+      all: 'Alle Gruppen',
+      alltag: 'Alltag & Basisdaten',
+      familie: 'Familie & Personen',
+      essen: 'Essen & Trinken',
+      wohnen: 'Wohnen & Haushalt',
+      beruf: 'Beruf, Schule & Büro',
+      stadt: 'Stadt, Verkehr & Reisen',
+      gesundheit: 'Körper & Gesundheit',
+      freizeit: 'Freizeit, Natur & Wetter',
+      kleidung: 'Kleidung & Farben',
+      zeit: 'Zeit, Kalender & Richtung',
+      adjektive: 'Wichtige Adjektive',
+      verben: 'Wichtige A1-Verben'
+    };
+    let activeVocabCategory = 'all';
+
     function initVocabView() {
       if (!window.DM_VOCAB) return;
+      renderVocabCategoryPills();
+      renderVocabCards();
+    }
+
+    function renderVocabCategoryPills() {
+      const pillsContainer = document.getElementById('vocab-category-pills');
+      if (!pillsContainer || !window.DM_VOCAB) return;
+      pillsContainer.innerHTML = '';
+
+      const counts = { all: window.DM_VOCAB.length };
+      window.DM_VOCAB.forEach(item => {
+        counts[item.cat] = (counts[item.cat] || 0) + 1;
+      });
+
+      const orderedKeys = ['all', ...Object.keys(VOCAB_CATEGORY_LABELS).filter(k => k !== 'all' && counts[k])];
+      Object.keys(counts).forEach(k => {
+        if (!orderedKeys.includes(k)) orderedKeys.push(k);
+      });
+
+      orderedKeys.forEach(catKey => {
+        const label = VOCAB_CATEGORY_LABELS[catKey] || catKey;
+        const btn = document.createElement('button');
+        const isActive = activeVocabCategory === catKey;
+        btn.className = `px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${isActive ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30' : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'}`;
+        btn.innerHTML = `<span>${label}</span> <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono ${isActive ? 'bg-black/25 text-white' : 'bg-slate-900 text-slate-400'}">${counts[catKey]}</span>`;
+        btn.onclick = () => {
+          activeVocabCategory = catKey;
+          renderVocabCategoryPills();
+          renderVocabCards();
+        };
+        pillsContainer.appendChild(btn);
+      });
+    }
+
+    function renderVocabCards() {
+      if (!window.DM_VOCAB) return;
       const grid = document.getElementById('vocab-cards-grid');
-      if(!grid) return;
+      if (!grid) return;
+
+      const query = (document.getElementById('vocab-search')?.value || '').trim().toLowerCase();
+      const filtered = window.DM_VOCAB.filter(item => {
+        const catMatch = activeVocabCategory === 'all' || item.cat === activeVocabCategory;
+        const textMatch = !query || item.de.toLowerCase().includes(query) || item.en.toLowerCase().includes(query) || (item.plural && item.plural.toLowerCase().includes(query));
+        return catMatch && textMatch;
+      });
+
+      const countLabel = document.getElementById('vocab-count-label');
+      if (countLabel) {
+        const groupName = VOCAB_CATEGORY_LABELS[activeVocabCategory] || activeVocabCategory;
+        countLabel.innerText = `Angezeigt: ${filtered.length} von ${window.DM_VOCAB.length} Vokabeln (${groupName}) • Klicke auf das Lautsprecher-Symbol für Aussprache.`;
+      }
+
       grid.innerHTML = '';
-      window.DM_VOCAB.slice(0, 40).forEach(item => {
-        const badgeClass = item.gender === 'der' ? 'badge-der' : item.gender === 'die' ? 'badge-die' : 'badge-das';
+      const frag = document.createDocumentFragment();
+      filtered.forEach(item => {
+        const badgeClass = item.gender === 'der' ? 'badge-der' : item.gender === 'die' ? 'badge-die' : item.gender === 'das' ? 'badge-das' : 'bg-slate-800 text-slate-300 border border-slate-700';
+        const badgeText = item.article || item.gender || (VOCAB_CATEGORY_LABELS[item.cat] || 'Wort');
         const card = document.createElement('div');
         card.className = 'glass-card p-3.5 rounded-xl flex flex-col justify-between space-y-2';
         card.innerHTML = `
           <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[10px] px-2 py-0.5 rounded font-bold ${badgeClass}">${item.article || item.gender || 'Wort'}</span>
-              <button onclick="speakGerman('${item.de}')" class="p-1 text-slate-400 hover:text-cyan-300"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i></button>
+            <div class="flex items-center justify-between mb-1.5 gap-2">
+              <span class="text-[10px] px-2 py-0.5 rounded font-bold ${badgeClass}">${badgeText}</span>
+              <span class="text-[10px] text-slate-500 font-mono truncate">${VOCAB_CATEGORY_LABELS[item.cat] || item.cat}</span>
+              <button onclick="speakGerman('${escapeAttr(item.de)}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-brand-600 text-slate-300 hover:text-white transition shrink-0" title="Anhören">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+              </button>
             </div>
             <h4 class="font-bold text-white text-sm">${item.de}</h4>
-            <p class="text-[11px] text-slate-400">${item.en}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${item.en}</p>
+            ${item.plural ? `<p class="text-[10px] text-cyan-300/90 font-mono mt-1">Pl.: die ${item.plural}</p>` : ''}
           </div>
         `;
-        grid.appendChild(card);
+        frag.appendChild(card);
       });
+      grid.appendChild(frag);
       lucide.createIcons();
     }
-    function filterVocab() {}
 
-    // 7. EXAM
+    function filterVocab() {
+      renderVocabCards();
+    }
+
+    // =========================================================================
+    // 7. GOETHE START DEUTSCH 1 VOLLPRÜFUNG (All 20 Questions + Schreiben 1 & 2)
+    // =========================================================================
+    let examTimerInterval = null;
+    let examSecondsRemaining = 25 * 60;
+    let examSelectedAnswers = {};
+
+    function startExamTimer() {
+      if (examTimerInterval) clearInterval(examTimerInterval);
+      examTimerInterval = setInterval(() => {
+        if (examSecondsRemaining > 0) {
+          examSecondsRemaining--;
+          const m = String(Math.floor(examSecondsRemaining / 60)).padStart(2, '0');
+          const s = String(examSecondsRemaining % 60).padStart(2, '0');
+          const el = document.getElementById('exam-timer-display');
+          if (el) el.innerText = `${m}:${s}`;
+        }
+      }, 1000);
+    }
+
     function initExamView() {
       if (!window.DM_EXAM) return;
+      examSelectedAnswers = {};
       const container = document.getElementById('exam-questions-list');
-      if(!container) return;
-      container.innerHTML = '';
-      window.DM_EXAM.slice(0, 5).forEach((q, idx) => {
-        container.innerHTML += `<div class="glass-panel p-5 rounded-2xl space-y-3"><p class="text-sm font-semibold text-white">${q.question}</p></div>`;
-      });
-    }
-    function resetExam() {}
-    function updateWordCount() {}
-    function submitExam() {}
+      if (container) {
+        container.innerHTML = '';
+        window.DM_EXAM.forEach((q, idx) => {
+          const card = document.createElement('div');
+          card.className = 'glass-panel p-5 rounded-2xl space-y-3';
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono font-bold text-brand-300">Aufgabe ${q.id} / ${window.DM_EXAM.length}</span>
+              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 font-mono">${q.type}</span>
+            </div>
+            <p class="text-sm font-semibold text-white whitespace-pre-line leading-relaxed">${q.question}</p>
+            <div class="grid grid-cols-1 gap-2 pt-1">
+              ${q.options.map((opt, oIdx) => `
+                <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 cursor-pointer text-xs sm:text-sm text-slate-200 transition">
+                  <input type="radio" name="exam-q-${q.id}" value="${oIdx}" onchange="examSelectedAnswers[${q.id}] = ${oIdx}; updateExamCounter();" class="accent-brand-500">
+                  <span>${opt}</span>
+                </label>
+              `).join('')}
+            </div>
+            <div id="exam-q-fb-${q.id}" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+          `;
+          container.appendChild(card);
+        });
+      }
 
+      if (window.DM_EXAM_SCHREIBEN_TEIL1) {
+        const t1Text = document.getElementById('exam-teil1-text');
+        if (t1Text) t1Text.innerText = window.DM_EXAM_SCHREIBEN_TEIL1.instruction;
+        const t1Fields = document.getElementById('exam-teil1-fields');
+        if (t1Fields) {
+          t1Fields.innerHTML = window.DM_EXAM_SCHREIBEN_TEIL1.fields.map(f => `
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-slate-300 block">${f.label}</label>
+              <input type="text" id="exam-t1-${f.id}" placeholder="${f.hint}" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+              <span id="exam-t1-fb-${f.id}" class="hidden text-[11px] font-semibold block"></span>
+            </div>
+          `).join('');
+        }
+      }
+
+      if (window.DM_EXAM_SCHREIBEN_TEIL2) {
+        const t2Prompt = document.getElementById('exam-teil2-prompt');
+        if (t2Prompt) t2Prompt.innerText = window.DM_EXAM_SCHREIBEN_TEIL2.prompt;
+        const t2List = document.getElementById('exam-teil2-leitpunkte');
+        if (t2List) {
+          t2List.innerHTML = window.DM_EXAM_SCHREIBEN_TEIL2.leitpunkte.map(lp => `<li>${lp.label}</li>`).join('');
+        }
+      }
+
+      updateExamCounter();
+      startExamTimer();
+    }
+
+    function updateExamCounter() {
+      const answered = Object.keys(examSelectedAnswers).length;
+      const total = window.DM_EXAM ? window.DM_EXAM.length : 20;
+      const el = document.getElementById('exam-progress-counter');
+      if (el) el.innerText = `Teil 1 & 2 beantwortet: ${answered} / ${total} Aufgaben`;
+    }
+
+    function updateWordCount() {
+      const txt = (document.getElementById('exam-email-input')?.value || '').trim();
+      const words = txt ? txt.split(/\s+/).length : 0;
+      const wc = document.getElementById('exam-word-count');
+      if (wc) wc.innerText = words;
+    }
+
+    function resetExam() {
+      examSecondsRemaining = 25 * 60;
+      const emailEl = document.getElementById('exam-email-input');
+      if (emailEl) emailEl.value = '';
+      updateWordCount();
+      const res = document.getElementById('exam-result-banner');
+      if (res) res.classList.add('hidden');
+      initExamView();
+    }
+
+    function submitExam() {
+      if (!window.DM_EXAM) return;
+      let score = 0;
+      let maxScore = 0;
+
+      // Grade Part 1 & 2 (20 MC questions x 2 pts = 40 pts)
+      window.DM_EXAM.forEach(q => {
+        maxScore += 2;
+        const chosen = examSelectedAnswers[q.id];
+        const fb = document.getElementById(`exam-q-fb-${q.id}`);
+        if (fb) {
+          fb.classList.remove('hidden');
+          if (chosen === q.correct) {
+            score += 2;
+            fb.className = 'p-3 rounded-xl text-xs font-semibold bg-emerald-950/60 border border-emerald-500/50 text-emerald-300';
+            fb.innerText = `Richtig! ${q.explanation}`;
+          } else {
+            fb.className = 'p-3 rounded-xl text-xs font-semibold bg-rose-950/60 border border-rose-500/50 text-rose-300';
+            fb.innerText = `Falsch (Richtig: "${q.options[q.correct]}"). ${q.explanation}`;
+          }
+        }
+      });
+
+      // Grade Schreiben Teil 1 (5 fields x 2 pts = 10 pts)
+      if (window.DM_EXAM_SCHREIBEN_TEIL1) {
+        window.DM_EXAM_SCHREIBEN_TEIL1.fields.forEach(f => {
+          maxScore += 2;
+          const val = (document.getElementById(`exam-t1-${f.id}`)?.value || '').trim().toLowerCase();
+          const fb = document.getElementById(`exam-t1-fb-${f.id}`);
+          const isOk = f.expected.some(exp => val === exp.toLowerCase() || val.includes(exp.toLowerCase()));
+          if (fb) {
+            fb.classList.remove('hidden');
+            if (isOk) {
+              score += 2;
+              fb.className = 'text-[11px] font-semibold text-emerald-400 block';
+              fb.innerText = '✓ Richtig';
+            } else {
+              fb.className = 'text-[11px] font-semibold text-rose-400 block';
+              fb.innerText = `✗ Erwartet: ${f.expected[0]}`;
+            }
+          }
+        });
+      }
+
+      // Grade Schreiben Teil 2 (3 Leitpunkte + word count = 10 pts)
+      let sampleHtml = '';
+      if (window.DM_EXAM_SCHREIBEN_TEIL2) {
+        maxScore += 10;
+        const emailTxt = (document.getElementById('exam-email-input')?.value || '').trim().toLowerCase();
+        const words = emailTxt ? emailTxt.split(/\s+/).length : 0;
+        let lpHits = 0;
+        window.DM_EXAM_SCHREIBEN_TEIL2.leitpunkte.forEach(lp => {
+          if (lp.keywords.some(kw => emailTxt.includes(kw))) lpHits++;
+        });
+        score += lpHits * 3 + (words >= 20 ? 1 : 0);
+        sampleHtml = `<div class="text-left p-4 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-300 whitespace-pre-line"><strong class="text-emerald-300 block mb-1">Musterlösung E-Mail:</strong>${window.DM_EXAM_SCHREIBEN_TEIL2.sampleSolution}</div>`;
+      }
+
+      const pct = Math.round((score / Math.max(1, maxScore)) * 100);
+      const passed = pct >= 60;
+      if (passed) { soundFanfare(); addXP(100); } else { soundError(); }
+
+      const banner = document.getElementById('exam-result-banner');
+      if (banner) {
+        banner.classList.remove('hidden');
+        banner.innerHTML = `
+          <div class="inline-flex px-4 py-1.5 rounded-full text-xs font-mono font-bold ${passed ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">
+            ${passed ? 'BESTANDEN (GOETHE A1 ZERTIFIKAT ERREICHT)' : 'NOCH NICHT BESTANDEN (MIN. 60% ERFORDERLICH)'}
+          </div>
+          <h3 class="text-3xl font-extrabold text-white">${pct}% (${score} / ${maxScore} Punkte)</h3>
+          <p class="text-sm text-slate-300">${passed ? 'Herzlichen Glückwunsch! Du hast +100 Bonus-XP erhalten.' : 'Überprüfe oben die markierten Aufgaben und versuche es erneut.'}</p>
+          ${sampleHtml}
+        `;
+        banner.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    // =========================================================================
     // BOOTSTRAPPER
+    // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
       const sx = document.getElementById('stat-xp');
-      if(sx) sx.innerText = player.xp;
+      if (sx) sx.innerText = player.xp;
       const ss = document.getElementById('stat-streak');
-      if(ss) ss.innerText = player.streak;
+      if (ss) ss.innerText = player.streak;
+      updateRankBadge();
       
       checkLoadedModules();
       initKursbuchView();
